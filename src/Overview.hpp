@@ -15,12 +15,16 @@
 #include <unordered_set>
 #include <vector>
 
+namespace Render {
+    class CRenderContext;
+}
+
 class COverview {
   public:
     COverview(PHLMONITOR monitor, bool fromGesture);
     ~COverview();
 
-    void          render(const Time::steady_tp& now);
+    void          render(Render::CRenderContext& ctx, const Time::steady_tp& now);
     void          onPreRender(PHLMONITOR monitor);
 
     void          close(PHLWORKSPACE target, PHLWINDOW focus = nullptr);
@@ -76,28 +80,32 @@ class COverview {
         PHLWINDOWREF window;
         Vector2D     start;
         Vector2D     delta;
+        Vector2D     grab;
         int          row     = -1;
         bool         pressed = false;
         bool         moving  = false;
     };
 
     SView                                                 view() const;
-    CBox                                                  frameBox(const SView& v, size_t row) const;
-    Vector2D                                              rowOrigin(const SView& v, size_t row) const;
+    CBox                                                  frameBox(const SView& v, int row) const;
+    Vector2D                                              rowOrigin(const SView& v, int row) const;
     int                                                   rowAt(const Vector2D& local) const;
+    int64_t                                               topSlotID() const;
+    bool                                                  isRow(int row) const;
     void                                                  refreshRows();
     void                                                  showAllRows();
     void                                                  select(int row);
     int                                                   selectedRow() const;
     double                                                pan(size_t row) const;
-    PHLANIMVAR<float>&                                    panVar(WORKSPACEID id);
+    PHLANIMVAR<float>&                                    panVar(int64_t id);
     void                                                  panBy(size_t row, double delta);
     void                                                  focusColumn(int dir);
     void                                                  keepFocusVisible();
-    void                                                  renderRow(const SView& v, size_t row, const Time::steady_tp& now);
-    void                                                  renderWindowAt(PHLWINDOW window, const Vector2D& origin, float scale, const Time::steady_tp& now);
+    void                                                  renderRow(Render::CRenderContext& ctx, const SView& v, size_t row, const Time::steady_tp& now);
+    void                                                  renderWindowAt(Render::CRenderContext& ctx, PHLWINDOW window, const Vector2D& origin, float scale, const Time::steady_tp& now);
     void                                                  renderLabel(const CBox& frame, const std::string& text, bool selected);
-    void                                                  renderNewSlot(const SView& v);    void                                                  renderDashed(const CBox& logical, const CHyprColor& color, double width, double dash, double space);
+    void                                                  renderNewSlot(const SView& v, int slot);
+    void                                                  renderDashed(const CBox& logical, const CHyprColor& color, double width, double dash, double space);
     SP<Render::ITexture>                                  text(const std::string& str, int64_t color, int pt, int weight);
     void                                                  renderPill(const std::string& str, const CBox& anchor, int64_t border);
     std::string                                           dropBlocker(const SDropTarget& drop) const;
@@ -108,7 +116,8 @@ class COverview {
     void                                                  scrollIntoView(PHLWINDOW window);
     SDropTarget                                           dropTarget() const;
     void                                                  dropOnto(PHLWINDOW window, PHLWINDOW onto, SDropTarget::eSide side);
-    void                                                  renderRing(const CBox& logical);
+    void                                                  edgeScroll(double dt);
+    static PHLWINDOW                                      firstWindowOf(const PHLWORKSPACE& ws);
     void                                                  onSwipeBegin(const IPointer::SSwipeBeginEvent& e, Event::SCallbackInfo& info);
     void                                                  onSwipeUpdate(const IPointer::SSwipeUpdateEvent& e, Event::SCallbackInfo& info);
     void                                                  onSwipeEnd(Event::SCallbackInfo& info);
@@ -128,13 +137,14 @@ class COverview {
     SDrag                                                 m_drag;
     SSwipe                                                m_swipe;
     std::unordered_set<uint32_t>                          m_heldKeys;
-    std::unordered_map<WORKSPACEID, PHLANIMVAR<float>>    m_pan;
+    std::unordered_map<int64_t, PHLANIMVAR<float>>        m_pan;
     std::unordered_map<std::string, SP<Render::ITexture>> m_text;
 
     PHLANIMVAR<float>                                     m_progress;
     PHLANIMVAR<float>                                     m_camera;
 
     Vector2D                                              m_cursor;
+    Time::steady_tp                                       m_lastFrame;
     double                                                m_axisAccum    = 0.0;
     float                                                 m_gestureValue = 0.F;
     bool                                                  m_gesturing    = false;

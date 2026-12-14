@@ -7,7 +7,7 @@
 
 #include <lua.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
 
 #define private   public
 #define protected public
@@ -19,7 +19,7 @@
 #undef private
 #undef protected
 
-typedef void (*origRenderWorkspace)(void*, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&, const CBox&);
+typedef void (*origRenderWorkspace)(void*, Render::CRenderContext&, PHLMONITOR, PHLWORKSPACE, const Time::steady_tp&, const CBox&);
 
 inline CFunctionHook* g_pRenderWorkspaceHook = nullptr;
 
@@ -43,13 +43,13 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
     return HYPRLAND_API_VERSION;
 }
 
-static void hkRenderWorkspace(void* thisptr, PHLMONITOR monitor, PHLWORKSPACE workspace, const Time::steady_tp& now, const CBox& geometry) {
+static void hkRenderWorkspace(void* thisptr, Render::CRenderContext& ctx, PHLMONITOR monitor, PHLWORKSPACE workspace, const Time::steady_tp& now, const CBox& geometry) {
     if (g_pOverview && g_pOverview->m_monitor == monitor) {
-        g_pOverview->render(now);
+        g_pOverview->render(ctx, now);
         return;
     }
 
-    ((origRenderWorkspace)g_pRenderWorkspaceHook->m_original)(thisptr, monitor, workspace, now, geometry);
+    ((origRenderWorkspace)g_pRenderWorkspaceHook->m_original)(thisptr, ctx, monitor, workspace, now, geometry);
 }
 
 static void openOverview() {
@@ -112,7 +112,7 @@ static int luaGesture(lua_State* L) {
     if (DIRECTION == TRACKPAD_GESTURE_DIR_NONE)
         return luaL_error(L, "hyprzoom.gesture: invalid direction");
 
-    const auto RESULT = g_pTrackpadGestures->addGesture(makeUnique<CZoomGesture>(), FINGERS, DIRECTION, 0, SCALE, false);
+    const auto RESULT = g_pTrackpadGestures->addGesture(makeUnique<CZoomGesture>(), FINGERS, DIRECTION, Input::ModifierMask{0}, SCALE, false);
     if (!RESULT) {
         static std::string error;
         error = "hyprzoom.gesture: " + RESULT.error();
@@ -135,8 +135,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         fail("built against different Hyprland headers than the running Hyprland");
 
     for (const auto& fn : HyprlandAPI::findFunctionsByName(PHANDLE, "renderWorkspace")) {
-        if (fn.demangled.contains("IHyprRenderer::renderWorkspace("))
+        if (fn.demangled.contains("IHyprRenderer::renderWorkspace(") && fn.demangled.contains("CBox")) {
             g_pRenderWorkspaceHook = HyprlandAPI::createFunctionHook(PHANDLE, fn.address, (void*)hkRenderWorkspace);
+            break;
+        }
     }
 
     if (!g_pRenderWorkspaceHook || !g_pRenderWorkspaceHook->hook())
@@ -179,7 +181,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_pOverview.reset();
 
     for (const auto& g : g_gestures) {
-        g_pTrackpadGestures->removeGesture(g.fingers, g.direction, 0, g.scale, false);
+        g_pTrackpadGestures->removeGesture(g.fingers, g.direction, Input::ModifierMask{0}, g.scale, false);
     }
     g_gestures.clear();
 }
