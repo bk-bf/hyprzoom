@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo 'Server = https://archive.archlinux.org/repos/2026/10/04/$repo/os/$arch' >/etc/pacman.d/mirrorlist
 pacman -Syyuu --noconfirm --noprogressbar --needed hyprland pango libinput foot grim swaybg imagemagick jq mesa ttf-dejavu >/dev/null
 
 cd "$(dirname "$0")/.."

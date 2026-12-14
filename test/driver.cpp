@@ -29,7 +29,7 @@ class CDriverKeyboard : public IKeyboard {
         return kb;
     }
 
-    bool isVirtual() override {
+    bool isVirtual() const override {
         return false;
     }
 
@@ -62,7 +62,7 @@ class CDriverMouse : public IPointer {
         return m;
     }
 
-    bool isVirtual() override {
+    bool isVirtual() const override {
         return false;
     }
 

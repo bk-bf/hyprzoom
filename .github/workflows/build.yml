@@ -8,11 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    container: archlinux:base-devel-20261004.0.606936
+    container: archlinux:base-devel
     steps:
-      - name: Pin repos to the Arch archive snapshot with Hyprland 0.56.2
+      - name: Install Hyprland 0.57.2 and build deps
         run: |
-          echo 'Server = https://archive.archlinux.org/repos/2026/10/04/$repo/os/$arch' > /etc/pacman.d/mirrorlist
           pacman -Syyuu --noconfirm hyprland pango libinput
       - uses: actions/checkout@v7.0.1
       - run: pkg-config --modversion hyprland
@@ -34,8 +33,8 @@ jobs:
             if readlink -f "$c/device" | grep -q vkms; then echo "CARD=/dev/dri/$(basename "$c")" >> "$GITHUB_ENV"; fi
           done
           grep -q CARD= "$GITHUB_ENV" || echo "CARD=$(ls /dev/dri/card* | head -1)" >> "$GITHUB_ENV"
-      - name: Run headless Hyprland 0.56.2 with the overview
-        run: docker run --rm --device "$CARD" -e CARD -v "$PWD:/src" -w /src archlinux:base-devel-20261004.0.606936 test/ci.sh
+      - name: Run headless Hyprland 0.57.2 with the overview
+        run: docker run --rm --device "$CARD" -e CARD -v "$PWD:/src" -w /src archlinux:base-devel test/ci.sh
       - if: always()
         run: |
           sudo chown -R "$USER" out
